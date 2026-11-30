@@ -1,6 +1,6 @@
 # Solar Filament Segmentation
 
-Upload a full-disk H-alpha solar image and select **Detect filaments** to view the original image, the predicted mask, and a red overlay. The app uses the trained U-Net checkpoint at epoch 39, CLAHE preprocessing, and a threshold of 0.40.
+Upload a full-disk H-alpha solar image and select **Detect filaments** to view the original image, the predicted mask, and a red overlay. The app uses the Residual U-Net checkpoint from epoch 43. It resizes grayscale inputs to 512 × 512, averages predictions across eight rotated and flipped views, and applies a threshold of 0.55.
 
 ## Streamlit Community Cloud
 

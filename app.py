@@ -2,7 +2,7 @@ import io
 import json
 from pathlib import Path
 
-import cv2
+import tensorflow as tf
 import streamlit as st
 import numpy as np
 from PIL import Image, UnidentifiedImageError
@@ -15,20 +15,27 @@ def get_model():
     return load_model(ROOT / CONFIG["checkpoint"], compile=False)
 
 
+def predict_probabilities(model, batch):
+    image = tf.convert_to_tensor(batch, dtype=tf.float32)
+    total = tf.zeros_like(image)
+    for flip in (False, True):
+        view = tf.reverse(image, axis=[2]) if flip else image
+        for rotation in range(4):
+            rotated = tf.image.rot90(view, k=rotation)
+            probability = tf.cast(model(rotated, training=False), tf.float32)
+            probability = tf.image.rot90(probability, k=(4 - rotation) % 4)
+            if flip:
+                probability = tf.reverse(probability, axis=[2])
+            total += probability
+    return (total / 8.0).numpy()[0, ..., 0]
+
+
 def segment(image):
     size = CONFIG["input_size"]
-    preprocessing = CONFIG["preprocessing"]
-    clahe_settings = preprocessing["clahe"]
-
     gray = image.convert("L")
     resized = gray.resize((size, size), Image.Resampling.BILINEAR)
-    clahe = cv2.createCLAHE(
-        clipLimit=clahe_settings["clip_limit"],
-        tileGridSize=tuple(clahe_settings["tile_grid_size"]),
-    )
-    pixels = clahe.apply(np.asarray(resized))
-    batch = (pixels.astype(np.float32) / preprocessing["normalize_divisor"])[None, ..., None]
-    probabilities = get_model()(batch, training=False).numpy()[0, ..., 0]
+    pixels = np.asarray(resized, dtype=np.float32) / 255.0
+    probabilities = predict_probabilities(get_model(), pixels[None, ..., None])
 
     binary = (probabilities >= CONFIG["threshold"]).astype(np.uint8) * 255
     mask = Image.fromarray(binary).resize(gray.size, Image.Resampling.NEAREST)
